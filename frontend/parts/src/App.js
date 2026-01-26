@@ -5,6 +5,18 @@ import './App.css';
 const API_URL = 'http://localhost:8080';
 
 function App() {
+  const [token, setToken] = useState(localStorage.getItem('token') || '');
+  const [isLoggedIn, setIsLoggedIn] = useState(!!localStorage.getItem('token'));
+  const [showRegister, setShowRegister] = useState(false);
+  const [loginData, setLoginData] = useState({ email: '', password: '' });
+  const [registerData, setRegisterData] = useState({
+    email: '',
+    password: '',
+    full_name: '',
+    phone: '',
+    role: 'employee'
+  });
+  
   const [allParts, setAllParts] = useState([]);
   const [filteredParts, setFilteredParts] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -14,20 +26,105 @@ function App() {
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  // Загрузка всех запчастей при монтировании
   useEffect(() => {
-    fetchAllParts();
-  }, []);
+    if (isLoggedIn) {
+      fetchAllParts();
+    }
+  }, [isLoggedIn]);
 
-  // Фильтрация при изменении поискового запроса
   useEffect(() => {
     filterParts();
   }, [searchQuery, allParts]);
 
+  const handleRegister = async (e) => {
+    e.preventDefault();
+    
+    try {
+      const response = await fetch(`${API_URL}/users`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: registerData.email,
+          password: registerData.password,
+          full_name: registerData.full_name || null,
+          phone: registerData.phone || null,
+          role: registerData.role
+        }),
+      });
+
+      if (response.ok) {
+        alert('Регистрация успешна! Теперь войдите');
+        setShowRegister(false);
+        setRegisterData({
+          email: '',
+          password: '',
+          full_name: '',
+          phone: '',
+          role: 'employee'
+        });
+      } else {
+        const errorText = await response.text();
+        alert(`Ошибка регистрации: ${errorText}`);
+      }
+    } catch (error) {
+      console.error('Ошибка регистрации:', error);
+      alert('Ошибка регистрации');
+    }
+  };
+
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    
+    try {
+      const response = await fetch(`${API_URL}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(loginData),
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        
+        localStorage.setItem('token', data.token);
+        setToken(data.token);
+        setIsLoggedIn(true);
+        setLoginData({ email: '', password: '' });
+        alert('Успешный вход');
+      } else {
+        alert('Неверные учетные данные');
+      }
+    } catch (error) {
+      console.error('Ошибка входа:', error);
+      alert('Ошибка входа');
+    }
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('token');
+    setToken('');
+    setIsLoggedIn(false);
+    setAllParts([]);
+    setFilteredParts([]);
+    resetForm();
+  };
+
+  const getAuthHeaders = () => ({
+    'Content-Type': 'application/json',
+    'Authorization': `Bearer ${token}`
+  });
+
   const fetchAllParts = async () => {
     setLoading(true);
     try {
-      const response = await fetch(`${API_URL}/parts`);
+      const response = await fetch(`${API_URL}/parts`, {
+        headers: getAuthHeaders()
+      });
+      
+      if (response.status === 401) {
+        handleLogout();
+        return;
+      }
+      
       if (response.ok) {
         const data = await response.json();
         const normalized = data.map(part => ({
@@ -67,7 +164,14 @@ function App() {
     }
 
     try {
-      const response = await fetch(`${API_URL}/part/${searchId}`);
+      const response = await fetch(`${API_URL}/part/${searchId}`, {
+        headers: getAuthHeaders()
+      });
+      
+      if (response.status === 401) {
+        handleLogout();
+        return;
+      }
       
       if (!response.ok) {
         alert('Запчасть не найдена');
@@ -96,13 +200,18 @@ function App() {
     try {
       const response = await fetch(`${API_URL}/part`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify({
           id: formData.id,
           name: formData.name,
           image: formData.image,
         }),
       });
+
+      if (response.status === 401) {
+        handleLogout();
+        return;
+      }
 
       if (response.ok) {
         alert('Запчасть создана');
@@ -129,13 +238,18 @@ function App() {
     try {
       const response = await fetch(`${API_URL}/part`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify({
           id: formData.id,
           name: formData.name,
           image: formData.image,
         }),
       });
+
+      if (response.status === 401) {
+        handleLogout();
+        return;
+      }
 
       if (response.ok) {
         alert('Запчасть обновлена');
@@ -157,7 +271,13 @@ function App() {
     try {
       const response = await fetch(`${API_URL}/part/${id}`, {
         method: 'DELETE',
+        headers: getAuthHeaders(),
       });
+
+      if (response.status === 401) {
+        handleLogout();
+        return;
+      }
 
       if (response.ok) {
         alert('Запчасть удалена');
@@ -185,11 +305,101 @@ function App() {
 
   const handleSubmit = isEditing ? handleUpdate : handleCreate;
 
+  if (!isLoggedIn) {
+    if (showRegister) {
+      return (
+        <div className="container">
+          <div className="login-form">
+            <h1>📝 Регистрация</h1>
+            <form onSubmit={handleRegister}>
+              <input
+                type="email"
+                placeholder="Email *"
+                value={registerData.email}
+                onChange={(e) => setRegisterData({ ...registerData, email: e.target.value })}
+                required
+              />
+              <input
+                type="password"
+                placeholder="Пароль *"
+                value={registerData.password}
+                onChange={(e) => setRegisterData({ ...registerData, password: e.target.value })}
+                required
+              />
+              <input
+                type="text"
+                placeholder="ФИО (необязательно)"
+                value={registerData.full_name}
+                onChange={(e) => setRegisterData({ ...registerData, full_name: e.target.value })}
+              />
+              <input
+                type="tel"
+                placeholder="Телефон (необязательно)"
+                value={registerData.phone}
+                onChange={(e) => setRegisterData({ ...registerData, phone: e.target.value })}
+              />
+              <select
+                value={registerData.role}
+                onChange={(e) => setRegisterData({ ...registerData, role: e.target.value })}
+              >
+                <option value="employee">Сотрудник</option>
+                <option value="manager">Менеджер</option>
+                <option value="admin">Администратор</option>
+              </select>
+              <button type="submit" className="btn-primary">Зарегистрироваться</button>
+              <button 
+                type="button" 
+                className="btn-link" 
+                onClick={() => setShowRegister(false)}
+              >
+                Уже есть аккаунт? Войти
+              </button>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="container">
+        <div className="login-form">
+          <h1>🔐 Вход в систему</h1>
+          <form onSubmit={handleLogin}>
+            <input
+              type="email"
+              placeholder="Email"
+              value={loginData.email}
+              onChange={(e) => setLoginData({ ...loginData, email: e.target.value })}
+              required
+            />
+            <input
+              type="password"
+              placeholder="Пароль"
+              value={loginData.password}
+              onChange={(e) => setLoginData({ ...loginData, password: e.target.value })}
+              required
+            />
+            <button type="submit" className="btn-primary">Войти</button>
+            <button 
+              type="button" 
+              className="btn-link" 
+              onClick={() => setShowRegister(true)}
+            >
+              Нет аккаунта? Зарегистрироваться
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="container">
-      <h1>🔧 Каталог автозапчастей</h1>
+      <div className="header-bar">
+        <h1>🔧 Каталог автозапчастей</h1>
+        <button onClick={handleLogout} className="btn-logout">Выйти</button>
+      </div>
 
-      {/* Форма поиска по ID для редактирования */}
       <div className="search-box">
         <input
           type="text"
@@ -201,7 +411,6 @@ function App() {
         <button onClick={handleSearchById}>🔍 Найти</button>
       </div>
 
-      {/* Форма создания/редактирования */}
       <form onSubmit={handleSubmit} className="form">
         <h2>{isEditing ? '✏️ Редактирование запчасти' : '➕ Создание запчасти'}</h2>
         
@@ -255,7 +464,6 @@ function App() {
         </div>
       </form>
 
-      {/* Каталог с поиском */}
       <div className="catalog">
         <div className="catalog-header">
           <h2>📦 Каталог ({filteredParts.length} из {allParts.length})</h2>

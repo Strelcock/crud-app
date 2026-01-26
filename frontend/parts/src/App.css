@@ -17,6 +17,82 @@ h2 {
   color: #555;
 }
 
+.header-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 30px;
+  flex-wrap: wrap;
+  gap: 15px;
+}
+
+.btn-logout {
+  background: #dc3545;
+  color: white;
+  padding: 10px 24px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: all 0.2s;
+}
+
+.btn-logout:hover {
+  background: #c82333;
+  transform: translateY(-1px);
+}
+
+.login-form {
+  max-width: 400px;
+  margin: 100px auto;
+  padding: 40px;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+}
+
+.login-form h1 {
+  margin-bottom: 30px;
+}
+
+.login-form input,
+.login-form select {
+  width: 100%;
+  padding: 12px;
+  margin-bottom: 15px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 14px;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+
+.login-form select {
+  background: white;
+  cursor: pointer;
+}
+
+.login-form button {
+  width: 100%;
+}
+
+.btn-link {
+  background: transparent !important;
+  color: #667eea !important;
+  border: none;
+  padding: 10px;
+  cursor: pointer;
+  font-size: 14px;
+  text-decoration: underline;
+  width: 100%;
+  margin-top: 10px;
+}
+
+.btn-link:hover {
+  color: #5568d3 !important;
+  background: transparent !important;
+}
+
 .search-box {
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   padding: 20px;
@@ -69,6 +145,7 @@ h2 {
   border-radius: 4px;
   font-size: 14px;
   font-family: inherit;
+  box-sizing: border-box;
 }
 
 .form input:disabled {
